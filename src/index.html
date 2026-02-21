@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Explorador de Archivos</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: sans-serif;
+      background: #1e1e2e;
+      color: #cdd6f4;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    #barra-ruta {
+      display: flex;
+      gap: 8px;
+      padding: 10px;
+      background: #181825;
+      border-bottom: 1px solid #313244;
+    }
+    #barra-ruta input {
+      flex: 1;
+      padding: 6px 10px;
+      background: #313244;
+      border: none;
+      border-radius: 6px;
+      color: #cdd6f4;
+      font-size: 14px;
+    }
+    #barra-ruta button {
+      padding: 6px 14px;
+      background: #89b4fa;
+      color: #1e1e2e;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    #barra-ruta button:hover { background: #74c7ec; }
+    #lista { flex: 1; overflow-y: auto; padding: 8px; }
+    .entrada {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .entrada:hover { background: #313244; }
+    .icono { font-size: 18px; }
+    .nombre { font-size: 14px; }
+    #error { color: #f38ba8; padding: 10px; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+<div id="barra-ruta">
+  <button id="btn-atras">← Atrás</button>
+  <input id="input-ruta" type="text" placeholder="Ruta del directorio..." />
+  <button id="btn-ir">Ir</button>
+</div>
+
+<div id="error"></div>
+<div id="lista"></div>
+
+<script>
+  // En Tauri v2 el invoke está en window.__TAURI__.core
+  const { invoke } = window.__TAURI__.core;
+
+  let historial = [];
+  let rutaActual = "";
+
+  async function navegar(ruta) {
+    try {
+      document.getElementById("error").textContent = "";
+      const archivos = await invoke("leer_directorio", { ruta });
+
+      if (rutaActual) historial.push(rutaActual);
+      rutaActual = ruta;
+      document.getElementById("input-ruta").value = ruta;
+      renderizar(archivos);
+    } catch (e) {
+      document.getElementById("error").textContent = "Error: " + e;
+    }
+  }
+
+  function renderizar(archivos) {
+    const lista = document.getElementById("lista");
+    lista.innerHTML = "";
+
+    for (const archivo of archivos) {
+      const div = document.createElement("div");
+      div.className = "entrada";
+      div.innerHTML = `
+        <span class="icono">${archivo.es_directorio ? "📁" : "📄"}</span>
+        <span class="nombre">${archivo.nombre}</span>
+      `;
+      if (archivo.es_directorio) {
+        div.addEventListener("click", () => navegar(archivo.ruta));
+      }
+      lista.appendChild(div);
+    }
+  }
+
+  document.getElementById("btn-ir").addEventListener("click", () => {
+    const ruta = document.getElementById("input-ruta").value.trim();
+    if (ruta) navegar(ruta);
+  });
+
+  document.getElementById("input-ruta").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") document.getElementById("btn-ir").click();
+  });
+
+  document.getElementById("btn-atras").addEventListener("click", () => {
+    if (historial.length > 0) {
+      const anterior = historial.pop();
+      rutaActual = "";
+      navegar(anterior);
+    }
+  });
+
+  invoke("obtener_home").then(home => navegar(home));
+</script>
+
+</body>
+</html>
